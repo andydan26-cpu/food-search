@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>美食搜尋｜晶鑽團隊</title>
+<meta name="claude:search" content="手機版美食搜尋工具：選擇地點與條件（營業時間、停車、寵物、人數、場合、菜色），依步行與開車分鐘數分級列出餐廳，標示 Google 與網路文章的交叉確認結果，可收藏、分享、一鍵導航。也像美食地圖或餐廳推薦清單。">
+<style>
+:root{--bg:#f7f4ef;--card:#fff;--ink:#2b2622;--sub:#7a6f66;--line:#e6dfd5;--brand:#b5472b;--brand2:#8a3420;--ok:#2f7d4f;--warn:#c47a10;--bad:#b3261e;--chip:#efe8dd}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;font-size:15px;line-height:1.5;padding-bottom:84px}
+header{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;padding:14px 16px 16px}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:12px;opacity:.85}
+.wrap{max-width:720px;margin:0 auto;padding:0 12px}
+.panel{background:var(--card);border-radius:14px;padding:12px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text],select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fff;color:var(--ink)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 14px;white-space:nowrap}
+.btn.ghost{background:var(--chip);color:var(--ink)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grid label{font-size:12px;color:var(--sub);display:block;margin-bottom:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--chip);border:1px solid transparent;border-radius:999px;padding:5px 11px;font-size:13px}
+.chip.on{background:var(--brand);color:#fff}
+.tier{margin:16px 2px 6px;font-weight:700;font-size:14px;color:var(--brand2)}
+.card{background:var(--card);border-radius:14px;padding:12px;margin:8px 0;box-shadow:0 1px 4px rgba(0,0,0,.06);display:flex;gap:10px}
+.num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.card .body{flex:1;min-width:0}
+.card h3{margin:0;font-size:16px}
+.meta{font-size:12.5px;color:var(--sub);margin-top:2px}
+.dish{font-size:13.5px;margin-top:4px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--chip)}
+.tag.ok{background:#dff1e6;color:var(--ok)}.tag.warn{background:#fbecd0;color:var(--warn)}.tag.bad{background:#f8dcd9;color:var(--bad)}
+.rec{background:#fff7e6;border:1px solid #f0d9a8;border-radius:12px;padding:12px;margin:14px 0;font-weight:600}
+#map{width:100%;background:#eef3ea;border-radius:12px;display:block}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20}
+.sheet.show{display:block}
+.sheet .in{position:absolute;left:0;right:0;bottom:0;max-height:90vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:16px;max-width:720px;margin:0 auto}
+.sheet h2{margin:0 0 4px;font-size:19px}
+.sec{margin-top:12px}.sec b{display:block;font-size:13px;color:var(--brand2);margin-bottom:2px}
+.sec ul{margin:0;padding-left:18px}
+table.hrs{border-collapse:collapse;width:100%;font-size:13px}
+table.hrs td{padding:3px 4px;border-bottom:1px solid var(--line)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+a.btn{text-decoration:none;display:inline-block}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:10}
+nav button{flex:1;background:none;border:0;padding:10px 0;font-size:13px;color:var(--sub)}
+nav button.on{color:var(--brand);font-weight:700}
+footer{font-size:12px;color:var(--sub);text-align:center;margin:20px 8px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#2b2622;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:40;display:none;max-width:90%}
+.empty{text-align:center;color:var(--sub);padding:30px 10px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>美食搜尋</h1><p>輸入地點與條件，依距離分級，最符合的排第一</p></div></header>
+<div class="wrap">
+<div id="pgSearch">
+ <div class="panel">
+  <div class="row"><input id="q" type="text" placeholder="例：竹南週一中午牛肉麵、有停車位（可用手機鍵盤的麥克風語音輸入）"><button class="btn ghost" id="mic" title="語音輸入">🎤</button><button class="btn" id="go">搜尋</button></div>
+  <div class="grid">
+   <div><label>地點</label><select id="place"></select></div>
+   <div><label>範圍</label><select id="radius"><option value="1">1 公里內</option><option value="2">2 公里內</option><option value="5" selected>5 公里內</option><option value="10">10 公里內</option><option value="30">30 公里內</option></select></div>
+   <div><label>星期</label><select id="day"><option value="">不限</option><option value="today">今天</option><option value="0">週一</option><option value="1">週二</option><option value="2">週三</option><option value="3">週四</option><option value="4">週五</option><option value="5">週六</option><option value="6">週日</option></select></div>
+   <div><label>時間</label><select id="time"><option value="">不限</option><option value="now">現在</option><option value="480">早上 8:00</option><option value="720">中午 12:00</option><option value="900">下午 3:00</option><option value="1110">晚上 6:30</option><option value="1410">宵夜 23:30</option><option value="1560">凌晨 2:00</option></select></div>
+   <div><label>停車</label><select id="park"><option value="">不限</option><option value="any">需要停車位（含路邊）</option><option value="strict">需要停車位（不含路邊）</option></select></div>
+   <div><label>寵物</label><select id="pet"><option value="">不限</option><option value="yes">要寵物友善</option><option value="no">不要寵物友善</option></select></div>
+   <div><label>人數</label><select id="pax"><option value="">不限</option><option value="1">1 人</option><option value="2">2 人</option><option value="4">3–4 人</option><option value="8">5–8 人</option><option value="11">9 人以上</option></select></div>
+   <div><label>場合</label><select id="occ"><option value="">不限</option><option value="solo">單人</option><option value="family">家庭</option><option value="couple">情侶</option><option value="group">聚餐慶生</option></select></div>
+  </div>
+  <div class="chips" id="cats"></div>
+  <div class="row" style="margin-top:10px"><button class="btn ghost sm" id="gps">📍 用我的位置</button><button class="btn ghost sm" id="reset">清除條件</button><button class="btn ghost sm" id="share">🔗 分享結果</button></div>
+ </div>
+ <div id="out"></div>
+</div>
+<div id="pgFav" class="hide"><div id="favOut"></div></div>
+<div id="pgHist" class="hide"><div id="histOut"></div></div>
+<footer id="foot">營業時間以 Google 資料為準，出發前請電話確認。距離為直線距離×1.3 估算。<br>晶鑽團隊 梁家濬｜0980-568-300</footer>
+</div>
+<div id="toast"></div>
+<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<nav id="nav"><button class="on" data-p="Search">🔍 搜尋</button><button data-p="Fav">⭐ 收藏</button><button data-p="Hist">🕘 紀錄</button></nav>
+
+<script>
+const U=s=>Array(7).fill(s),W=(a,b,c)=>[a,a,a,a,a,b,c],X="x";
+const RESTAURANTS=[
+/* ===== 台北深夜 ===== */
+{n:"程味珍意麵滷味",a:"西門",y:25.0462048,x:121.507045,r:3.8,c:4472,k:["乾麵","滷肉飯","小吃宵夜"],d:"蛋花乾麵、滷肉飯、嘴邊肉、豆皮",t:"02-2388-5268",h:["10:30-02:30","10:30-02:30","10:30-02:30","10:30-02:30","10:30-03:30","10:30-03:30","10:30-02:30"],pk:null,pt:null,o:["solo","group"],cf:"multi",s:[["HK01 宵夜推薦","https://www.hk01.com/旅遊/60316345/台北美食-10間宵夜推薦-滷肉飯-涼麵-牛肉麵-附必點和地址時間"],["Bella 宵夜名單","https://www.bella.tw/articles/travel&foodies/17335"]],hot:["蛋花乾麵","滷肉飯","嘴邊肉、滷蛋、豆皮"],nt:["Bella 舊文寫營業到 05:30，與 Google、HK01 的 02:30／03:30 不同，以此為準","滷味為自助式，價格平價"]},
+{n:"東引小吃店",a:"松山",y:25.0525099,x:121.5658905,r:4.0,c:5951,k:["乾麵","滷肉飯","小吃宵夜"],d:"雙醬乾麵、滷肉飯、紅油抄手",t:"0987-234-406",h:U("10:00-04:00"),pk:null,pt:null,o:["solo","group"],cf:"one",s:[],hot:["雙醬乾麵（奶油＋芝麻醬）","滷肉飯"],nt:["位於傳統市場內，要拼桌","有英文菜單","評論對服務態度看法兩極"]},
+{n:"台南意麵（峨眉街）",a:"西門",y:25.044183,x:121.5037438,r:4.0,c:1590,k:["乾麵","小吃宵夜"],d:"餛飩湯、豬舌、水餃",t:"0931-256-467",h:U("17:00-01:30"),pk:null,pt:null,o:["solo"],cf:"one",s:[["Bella 宵夜名單（地址一致）","https://www.bella.tw/articles/travel&foodies/17335"]],hot:["鹽水意麵","餛飩湯"],nt:["自助點餐，點餐單為中文","客滿時出餐較慢"]},
+{n:"阿亮小吃",a:"石牌",y:25.11195,x:121.510303,r:4.7,c:2888,k:["小吃宵夜","中式"],d:"炸豬排飯、炸雞腿飯、炒米粉",t:"02-2821-6415",h:["00:00-24:00","00:00-24:00","00:00-24:00","00:00-24:00","00:00-24:00","12:00-08:00","10:00-24:00"],pk:null,pt:null,o:["solo","group"],cf:"one",s:[],hot:["炸豬排飯","炸雞腿飯"],nt:["週一至週五 24 小時，週六只到 08:00、週日只到 24:00"]},
+{n:"台南滷三塊五花肉飯",a:"石牌",y:25.1119909,x:121.510279,r:4.1,c:4721,k:["滷肉飯","小吃宵夜"],d:"招牌五花肉飯、滷豆腐、虱目魚肚",t:"0932-253-814",h:["17:00-02:00","17:00-02:00","17:00-02:00","17:00-02:00","17:00-02:00","17:00-02:00",X],pk:"none",pt:null,o:["solo","group"],cf:"conflict",s:[["Bella 台南滷三塊","https://www.bella.tw/articles/travel&foodies/39399"]],hot:["五花肉飯","滷豆腐","虱目魚肚"],nt:["Bella 文章寫營業到 03:00，Google 為 02:00，請電話確認","常需排隊，評論提到沒有停車位","週日公休"]},
+{n:"康莊傳統滷肉飯",a:"中山",y:25.0663399,x:121.5302237,r:4.0,c:814,k:["滷肉飯","小吃宵夜"],d:"滷肉飯、白菜滷、滷豬腳",t:"02-2598-6958",h:U("00:00-24:00"),pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["滷肉飯","白菜滷","滷豬腳"],nt:["24 小時營業","滷肉飯帶甜味，瘦肉部分有評論覺得偏乾"]},
+{n:"阿鴻知高飯",a:"萬華",y:25.0367997,x:121.4977172,r:3.5,c:1379,k:["滷肉飯","小吃宵夜"],d:"滷肉飯、豬排、魚肚湯、滷豬腳",t:"02-2336-1127",h:U("00:00-24:00"),pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["滷肉飯","魚肚湯","滷豬腳"],nt:["24 小時營業","座位在地下室，階梯較陡"]},
+{n:"大安米粉湯",a:"大安",y:25.0234697,x:121.5432177,r:4.6,c:994,k:["小吃宵夜"],d:"米粉湯、蚵仔煎、黑白切",t:"02-2736-8889",h:U("10:30-03:00"),pk:null,pt:null,o:["solo","family","group"],cf:"one",s:[],hot:["米粉湯（可免費續湯）","蚵仔煎","煙燻鯊魚"],nt:["掃碼點餐，菜單附照片","現場自助取用餐具"]},
+{n:"萬華無名魯肉飯宵夜",a:"萬華",y:25.0368073,x:121.4987816,r:4.3,c:99,k:["滷肉飯","小吃宵夜"],d:"魯肉飯、炒豬肝、酸菜肉絲湯",t:null,h:["23:00-02:00","23:00-02:00","23:00-02:00","23:00-02:00","23:00-02:00","23:00-05:00","23:00-05:00"],pk:null,pt:null,o:["solo"],cf:"one",s:[],hot:["魯肉飯","炒豬肝","酸菜肉絲湯"],nt:["夜市氛圍，現場不賣啤酒","湯品價格偏高"]},
+{n:"白家通化十全排骨滷肉飯",a:"大安",y:25.030525,x:121.5541248,r:4.3,c:2049,k:["滷肉飯","小吃宵夜"],d:"滷肉飯、十全排骨湯",t:"02-2701-1222",h:U("11:00-03:00"),pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["十全排骨湯","滷肉飯"],nt:["座位在二樓，餐點用升降梯送上","滷肉飯偏黏，湯頭評價較高"]},
+{n:"志香雞肉飯涼麵",a:"信義",y:25.0412297,x:121.5680534,r:3.9,c:2327,k:["滷肉飯","小吃宵夜"],d:"雞肉飯、滷肉飯、涼麵",t:"02-2762-1666",h:["11:00-14:00,15:00-05:00","11:00-14:00,15:00-05:00","11:00-14:00,15:00-05:00","11:00-14:00,15:00-05:00","11:00-14:00,15:00-05:00","21:30-05:00","11:00-14:00,15:00-05:00"],pk:null,pt:null,o:["solo","group"],cf:"one",s:[],hot:["雞肉飯","滷肉飯","涼麵"],nt:["涼麵偏甜","不賣飲料，可先買好"]},
+{n:"深夜未歸 大安店",a:"大安",y:25.0449085,x:121.5461319,r:3.9,c:1267,k:["小吃宵夜","滷肉飯"],d:"滷肉飯、炒飯、厚片吐司、麵類",t:"02-2711-9962",h:U("00:00-24:00"),pk:null,pt:null,o:["solo","group"],cf:"one",s:[],hot:["滷肉飯","炒飯"],nt:["24 小時營業，只收現金","菜單種類多"]},
+{n:"深夜食堂（臨江街）",a:"大安",y:25.0303419,x:121.5539149,r:4.0,c:265,k:["小吃宵夜"],d:"烤肉配荷包蛋菜脯、粥",t:"0981-805-308",h:["19:00-01:00","19:00-01:00","19:00-01:00","19:00-01:00","19:00-01:00","19:00-01:00",X],pk:null,pt:null,o:["solo"],cf:"one",s:[],hot:["烤肉＋荷包蛋＋菜脯"],nt:["偏粥品小菜，不是乾麵專賣","週日公休"]},
+{n:"程家台南意麵",a:"中山",y:25.0501456,x:121.5264368,r:3.9,c:382,k:["乾麵","小吃宵夜"],d:"魚湯、台南意麵、滷味",t:"02-2521-3885",h:["17:00-03:00","17:00-03:00","17:00-03:00","17:00-03:00","17:00-03:00","17:00-03:00",X],pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["魚湯","台南意麵"],nt:["夫妻經營，服務親切","週日公休"]},
+/* ===== 貓空 ===== */
+{n:"LAX 慵懶餐酒館",a:"貓空",y:24.9745797,x:121.5800668,r:4.6,c:2528,k:["景觀餐酒館","義式"],d:"蟹肉鮮蝦義大利麵、松露燉飯、炭烤牛排",t:"02-2937-3207",h:[ "12:00-24:00",X,"16:00-24:00","16:00-24:00","16:00-02:00","12:00-02:00","12:00-24:00"],pk:"lot",pt:"yes",o:["couple","group"],cf:"conflict",s:[["台北市政府 貓空餐廳資料","https://www-ws.gov.taipei/001/Upload/615/relfile/23876/138005/6d12769b-1ff7-45da-a24e-6e36f6022711.pdf"],["Vocus 開幕介紹（附設停車位）","https://vocus.cc/article/6255472efd89780001db78af"]],hot:["蟹肉鮮蝦義大利麵","松露燉飯迷迭香雞腿","碳烤牛排"],nt:["官方資料寫每天 12:00 起，Google 顯示週二公休、週三四 16:00 起，以 Google 為準並請電話確認","官方資料標示為寵物友善空間","週五六日每人低消 500 元；窗邊景觀位需提早訂位"]},
+{n:"沐覺北城",a:"貓空",y:24.967886,x:121.5914923,r:4.7,c:806,k:["義式","咖啡茶館","景觀餐酒館"],d:"嫩煎雞腿義大利麵、包種茶配迷你鬆餅",t:"02-2939-0888",h:[X,"11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00"],pk:null,pt:null,o:["couple","family"],cf:"multi",s:[["台北市政府 貓空餐廳資料（依營業時間與描述判斷為此店）","https://www-ws.gov.taipei/001/Upload/615/relfile/23876/138005/10426bae-152f-4311-b85f-9a238ec3235f.pdf"]],hot:["雞腿義大利麵","文山包種茶＋鬆餅"],nt:["官方資料未標店名，是依營業時間與描述比對","店內有電梯；窗邊位置有限，需提早訂位","官方資料每人低消 400–600 元"]},
+{n:"找茶屋 Found Your Tea",a:"貓空",y:24.967347,x:121.5910574,r:4.4,c:1241,k:["咖啡茶館","景觀餐酒館"],d:"茶油麵線、香菇冬瓜雞、茶品體驗組",t:"0911-561-850",h:[X,X,"12:00-20:50","12:00-20:50","12:00-20:50","10:30-20:50","10:30-20:50"],pk:"roadside",pt:null,o:["couple","family"],cf:"one",s:[["Bella 找茶屋介紹","https://www.bella.tw/article/27377"]],hot:["茶油麵線","香菇冬瓜雞"],nt:["店家自行標示沒有停車場，需停白線路邊","每人低消 250 元，另有茶資","山區有蚊子，請自備防蚊"]},
+{n:"貓空山上咖啡",a:"貓空",y:24.967775,x:121.5914486,r:4.6,c:395,k:["咖啡茶館","景觀餐酒館"],d:"鬆餅、水果茶、豬排飯",t:"02-2937-0148",h:["10:00-23:00","10:00-23:00","10:00-23:00",X,"10:00-02:00","10:00-02:00","10:00-23:00"],pk:null,pt:null,o:["couple","family"],cf:"one",s:[],hot:["鬆餅","水果茶","鐵觀音茶"],nt:["茶壺有 2.5 小時用餐時限","有英文菜單與 WiFi"]},
+{n:"貓空閒咖啡（Cats Got Nothing To Do）",a:"貓空",y:24.9678688,x:121.5917165,r:4.1,c:1733,k:["咖啡茶館"],d:"烤吐司、蜂蜜柚子茶、蛋糕",t:"0953-304-776",h:[X,"14:00-24:00","14:00-24:00","14:00-24:00","14:00-03:00","10:00-03:00","10:00-24:00"],pk:null,pt:null,o:["solo","couple"],cf:"one",s:[],hot:["拿鐵／美式","蜂蜜柚子茶","烤吐司"],nt:["以戶外座位為主，有店貓","需自行往上走階梯，入口較不明顯"]},
+{n:"雙香茶園",a:"貓空",y:24.9674287,x:121.5911471,r:4.4,c:983,k:["咖啡茶館","熱炒合菜"],d:"茶葉豆腐、鹽酥蚵、雞湯、可續杯茶",t:"02-2234-4917",h:[X,"12:00-23:00","12:00-23:00","12:00-23:00","12:00-24:00","12:00-01:00","12:00-23:30"],pk:null,pt:null,o:["group","family"],cf:"one",s:[],hot:["茶葉豆腐","鹽酥蚵","雞湯"],nt:["座位大、適合團體","有評論等餐超過 40 分鐘，餐點口味評價兩極"]},
+{n:"Hsiang Fong 茶坊",a:"貓空",y:24.967805,x:121.595294,r:4.6,c:296,k:["咖啡茶館"],d:"茶油麵線、茶香蛋、三杯杏鮑菇",t:"02-2939-6509",h:[X,"18:00-24:00","18:00-24:00","18:00-24:00","18:00-03:00","11:30-03:00","11:30-24:00"],pk:null,pt:null,o:["couple","group"],cf:"one",s:[],hot:["茶油麵線","茶油雞","三杯杏鮑菇"],nt:["離貓纜站稍遠，較安靜","有洗手間"]},
+{n:"Lytea",a:"貓空",y:24.9687537,x:121.58571,r:4.3,c:2183,k:["咖啡茶館","熱炒合菜","景觀餐酒館"],d:"茶香炒飯、茶香排骨、白斬雞",t:"02-2939-4050",h:[X,"11:00-23:30","11:00-23:30","11:00-23:30","11:00-01:00","11:00-01:00","11:00-23:30"],pk:"roadside",pt:null,o:["couple","group","family"],cf:"one",s:[],hot:["茶香炒飯","茶香排骨","白斬雞"],nt:["有評論說路邊有停車位","建議訂位","部分評論認為價格偏高"]},
+{n:"龍門餐廳",a:"貓空",y:24.9672139,x:121.5868528,r:4.0,c:3758,k:["熱炒合菜","景觀餐酒館","中式"],d:"海南雞飯、叉燒包、炸豆腐",t:"02-2939-8865",h:U("11:00-22:00"),pk:null,pt:null,o:["group","family"],cf:"one",s:[],hot:["海南雞飯","叉燒包"],nt:["能看到台北 101 夜景","有評論提到出餐慢、桌邊蚊蠅"]},
+{n:"小木屋 Shiao Mu Wu",a:"貓空",y:24.9668423,x:121.5866522,r:4.1,c:3820,k:["義式","咖啡茶館","景觀餐酒館"],d:"披薩、玉米濃湯、松露薯條、調酒",t:"02-2939-0649",h:[X,"11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00","11:00-22:00"],pk:null,pt:null,o:["couple","group"],cf:"one",s:[],hot:["披薩","松露薯條","玉米濃湯"],nt:["窗邊位建議訂位","陽台座位風大"]},
+{n:"Mountain Tea House（山上茶坊）",a:"貓空",y:24.9670762,x:121.5907761,r:4.5,c:1625,k:["咖啡茶館","熱炒合菜"],d:"避風塘排骨、蒜泥白肉、茶油麵線",t:"02-2234-4688",h:[X,"11:00-20:00","11:00-20:00","11:00-20:00","11:00-20:00","11:00-20:30","11:00-20:00"],pk:null,pt:null,o:["family","group"],cf:"one",s:[],hot:["避風塘排骨","蒜泥白肉","茶油麵線"],nt:["位於 2、3 樓，需爬樓梯"]},
+{n:"山水客茶館",a:"貓空",y:24.9709075,x:121.5937935,r:4.5,c:646,k:["咖啡茶館"],d:"茶油雞、鐵觀音",t:"02-2234-1239",h:[X,X,"11:00-24:00","11:00-24:00","11:00-02:00","11:00-02:00","11:00-22:00"],pk:null,pt:null,o:["couple","group"],cf:"one",s:[],hot:["茶油雞","鐵觀音"],nt:["離貓纜站步行約 15 分鐘","老闆不會英文，可用翻譯軟體"]},
+/* ===== 竹南 ===== */
+{n:"豚嘯家 日式咖哩豬排",a:"竹南",y:24.6908374,x:120.8795871,r:4.8,c:1651,k:["日式"],d:"日式咖哩、炸豬排",t:"037-460-555",h:W("11:00-14:00,16:30-21:00","11:00-21:00","11:00-21:00"),pk:null,pt:null,o:["family","couple","solo"],cf:"one",s:[],hot:["咖哩豬排飯"],nt:["竹南高分日式咖哩店"]},
+{n:"拾·好時 foodimemory",a:"竹南",y:24.6957282,x:120.8765795,r:4.6,c:458,k:["早午餐","咖啡茶館"],d:"東南亞咖哩牛肉、肉桂捲、手沖咖啡",t:"0963-252-611",h:["09:30-17:30","09:30-17:30",X,X,"09:30-17:30","09:00-17:30","09:00-17:30"],pk:null,pt:null,o:["couple","solo","family"],cf:"one",s:[],hot:["咖哩牛肉","肉桂捲","焦糖布蕾"],nt:["有評論表示用餐要低消點飲料"]},
+{n:"夏川食堂",a:"竹南",y:24.6968293,x:120.8694544,r:4.8,c:773,k:["日式"],d:"豚骨拉麵、炸雞",t:"037-551-915",h:["11:00-14:00,16:30-20:30",X,"11:00-14:00,16:30-20:30","11:00-14:00,16:30-20:30","11:00-14:00,16:30-20:30","11:00-14:00,16:30-20:30","11:00-14:00,16:30-20:30"],pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["豚骨拉麵","炸雞"],nt:["麵條偏硬，喜歡軟麵可先告知"]},
+{n:"春子家 Harukoke",a:"竹南",y:24.7084066,x:120.8964701,r:4.6,c:243,k:["早午餐","咖啡茶館"],d:"明太子烤飯糰、腐乳雞、炒蛋、冰拿鐵",t:"037-583-995",h:["11:00-20:00","11:00-20:00","11:00-20:00","11:00-17:30","11:00-17:30","11:00-20:00","11:00-20:00"],pk:null,pt:null,o:["couple","solo","family"],cf:"one",s:[],hot:["明太子烤飯糰","腐乳雞"],nt:["掃 QR Code 點餐","兩層樓空間，每月有固定公休日（見 IG 置頂）"]},
+{n:"三漫食義 SANMAN PASTA",a:"竹南",y:24.709868,x:120.902425,r:4.6,c:1884,k:["義式"],d:"義大利麵、燉飯、套餐",t:"037-582-771",h:["11:00-14:30,17:00-21:00","11:00-15:00,17:00-21:00","11:00-15:00,17:00-21:00","11:00-15:00,17:00-21:00","11:30-14:30,17:00-21:00","11:00-15:00,17:00-21:00","11:00-15:00,17:00-21:00"],pk:"nearby",pt:null,o:["family","group","couple"],cf:"one",s:[],hot:["義大利麵","燉飯","套餐"],nt:["評論提到附近停車位多","外加 10% 服務費，價格偏高","份量大；辣度選項偏辣"]},
+{n:"Life Partner's Italian Restaurant",a:"竹南",y:24.7110938,x:120.9058917,r:4.6,c:426,k:["義式","咖啡茶館"],d:"奶油培根義大利麵、青醬、提拉米蘇",t:"037-580-390",h:["11:00-15:00","11:00-15:00",X,"11:00-15:00","11:00-15:00,17:30-20:00","11:00-15:00,17:30-20:00","11:00-15:00,17:30-20:00"],pk:null,pt:null,o:["couple","solo"],cf:"one",s:[],hot:["義大利麵","提拉米蘇"],nt:["座位不多，建議訂位","套餐份量大"]},
+{n:"天時餐廳",a:"竹南",y:24.7083557,x:120.9005289,r:4.7,c:253,k:["熱炒合菜","中式"],d:"桑椹豬肋排、白斬雞、三杯中卷、鳳梨蝦球",t:"037-582-981",h:[X,"11:30-14:00,17:30-20:00","11:30-14:00,17:30-20:00","11:30-14:00,17:30-20:00","11:30-14:00,17:30-20:00","11:30-14:00,17:30-20:00","11:30-14:00,17:30-20:00"],pk:null,pt:null,o:["group","family"],cf:"one",s:[],hot:["桑椹豬肋排","白斬雞","三杯中卷"],nt:["份量大，適合多人","桑椹豬排有時缺貨"]},
+{n:"氛享廚房 Sharing Kitchen",a:"竹南",y:24.6855222,x:120.8669686,r:4.2,c:838,k:["漢堡披薩","早午餐"],d:"披薩、漢堡、拿鐵",t:"037-552-111",h:[X,"10:30-15:30,17:00-21:00","10:30-15:30,17:00-21:00","10:30-15:30,17:00-21:00","10:30-15:30,17:00-21:00","10:30-15:30,17:00-21:00","10:30-15:30,17:00-21:00"],pk:"lot",pt:null,o:["family","group"],cf:"one",s:[],hot:["漢堡","披薩"],nt:["有自家停車場（來自評論）"]},
+{n:"樂陶食店",a:"竹南",y:24.680613,x:120.867666,r:4.4,c:904,k:["日式","熱炒合菜"],d:"丼飯、火鍋、泡菜、免費高山茶",t:"037-481-022",h:[X,"11:30-14:00,17:00-20:00","11:30-14:00,17:00-20:00","11:30-14:00,17:00-20:00","11:30-14:00,17:00-20:00","11:30-14:00,17:00-20:00","11:30-14:00,17:00-20:00"],pk:null,pt:"yes",o:["family","couple"],cf:"one",s:[],hot:["丼飯","火鍋"],nt:["評論標示親子友善與寵物友善","餐點約 18–33 分鐘出餐，假日較久"]},
+{n:"仨（鮮）早午餐",a:"竹南",y:24.7082597,x:120.9059653,r:4.8,c:152,k:["早午餐"],d:"麻辣燙、蝦吐司、起司鍋、麻辣鴨血臭豆腐",t:"037-580-698",h:["06:30-14:00","06:30-14:00","06:30-14:00","06:30-14:00",X,"06:30-14:00","06:30-14:00"],pk:"roadside",pt:null,o:["family","couple","solo"],cf:"one",s:[],hot:["蝦吐司","麻辣燙","起司牛奶鍋"],nt:["評論對停車看法不一：有人說不便，有人說路邊好停","出餐稍慢","週五公休"]},
+{n:"青晨早店",a:"竹南",y:24.6938349,x:120.8796759,r:4.5,c:132,k:["早午餐"],d:"鍋貼、蛋餅、酥皮蛋餅、韭菜醬油",t:"037-550-938",h:[X,"05:30-11:00","05:30-11:00","05:30-11:00","05:30-11:00","05:45-11:00","05:45-11:00"],pk:null,pt:null,o:["solo"],cf:"one",s:[],hot:["鍋貼","酥皮蛋餅"],nt:["中午前常賣完（炒麵、鍋貼）","自助餐具，先付款再取餐"]},
+{n:"王媽媽早餐",a:"竹南",y:24.6755694,x:120.8726332,r:4.7,c:70,k:["早午餐"],d:"炒麵、蘿蔔糕、手工辣椒",t:"0929-710-207",h:["05:30-12:00","05:30-12:00","05:30-12:00","05:30-12:00","05:30-12:00","05:30-12:00",X],pk:"nearby",pt:null,o:["solo"],cf:"one",s:[],hot:["炒麵","蘿蔔糕"],nt:["小庭院兩張桌，附近停車方便（來自評論）","週日公休"]},
+{n:"厚CAFE",a:"竹南",y:24.7117276,x:120.9013214,r:4.6,c:353,k:["早午餐","漢堡披薩"],d:"牛肉培根漢堡、BLT 三明治、花生醬起司蔬菜麵包",t:"037-580-276",h:[X,"06:30-13:30","06:30-13:30","06:30-13:30","06:30-13:30","08:00-13:30","08:00-13:30"],pk:null,pt:null,o:["couple","solo","family"],cf:"one",s:[],hot:["牛肉培根漢堡","BLT 三明治","拿鐵"],nt:["自助點餐系統","位置較不顯眼"]},
+{n:"喜樂廚房",a:"竹南",y:24.6953852,x:120.8791744,r:4.6,c:163,k:["早午餐"],d:"手工牛肉漢堡、玉米濃湯、芋頭糕",t:"037-550-080",h:["06:00-11:00","06:00-11:00","06:00-11:00","06:00-11:00","06:00-11:00","06:30-11:30",X],pk:"roadside",pt:null,o:["family","solo"],cf:"one",s:[],hot:["手工牛肉漢堡","芋頭糕","起司蛋餅"],nt:["人多建議先訂位（有粉專與 LINE）","週日公休"]},
+{n:"伍邁早午餐 UMAI",a:"竹南",y:24.682912,x:120.8783091,r:4.3,c:171,k:["早午餐"],d:"煙燻鮭魚吐司、鳳梨蝦披薩、蜜香麵包",t:"037-480-681",h:["06:30-13:30","06:30-13:30","06:30-13:30","06:30-13:30","06:30-13:30","07:00-14:00","07:00-14:00"],pk:null,pt:null,o:["family","couple"],cf:"one",s:[],hot:["麵包","煙燻鮭魚吐司","蛋捲"],nt:["QR Code 點餐、支援 LINE Pay","出餐快（約 10 分鐘內）"]},
+{n:"木子早午餐",a:"竹南",y:24.7127807,x:120.9078286,r:4.4,c:88,k:["早午餐","漢堡披薩"],d:"蔥抓餅加蛋、辣雞腿堡、薯餅蛋堡",t:"037-582-522",h:["06:30-13:00","06:30-13:00","06:30-13:00","06:30-13:00","06:30-13:00","07:30-11:00","07:30-11:00"],pk:null,pt:null,o:["solo"],cf:"one",s:[],hot:["蔥抓餅加蛋","辣雞腿堡"],nt:["有集點卡"]},
+{n:"芋見Ni早午餐",a:"竹南",y:24.6816671,x:120.8682023,r:4.2,c:149,k:["早午餐"],d:"芋頭厚片、蛋餅、焦糖奶茶",t:"037-552-291",h:["06:00-11:00","06:00-11:00","06:00-11:00","06:00-11:00","06:00-11:00","06:30-12:00","06:30-12:00"],pk:"paid",pt:null,o:["solo","family"],cf:"one",s:[],hot:["芋頭厚片","蛋餅"],nt:["對面中港停車場每小時 20 元、每日上限 80 元（來自評論）","評價兩極，芋頭愛好者較推"]},
+{n:"越來越好吃（越南料理）",a:"竹南",y:24.7101632,x:120.9081926,r:4.1,c:1869,k:["中式","小吃宵夜"],d:"牛肉河粉、咖哩配麵包、豬油拌飯",t:"0935-788-736",h:[X,"10:30-13:30,17:00-20:00","10:30-13:30,17:00-20:00","10:30-13:30,17:00-20:00","10:30-13:30,17:00-20:00","10:30-13:30,17:00-20:00","10:30-13:30,17:00-20:00"],pk:null,pt:null,o:["family","solo"],cf:"one",s:[],hot:["咖哩配麵包","牛肉河粉","豬油拌飯"],nt:["常需排隊","口味偏台式，價格略高"]},
+{n:"阿麗小棧",a:"竹南",y:24.7224819,x:120.8718783,r:4.8,c:197,k:["小吃宵夜"],d:"蘿蔔糕煎餅、三寶飯、刨冰",t:"0919-721-305",h:[X,"10:00-18:00","09:00-17:00","09:00-17:00","09:00-17:00",X,"09:00-17:00"],pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["蘿蔔糕煎餅","三寶飯","手工刨冰"],nt:["靠近崎頂隧道，適合騎車散步順遊","老闆願意幫忙寄放行李"]},
+/* ===== 竹南 牛肉麵 ===== */
+{n:"劉記麻辣牛肉麵",a:"竹南",y:24.68795,x:120.8846685,r:4.5,c:112,k:["牛肉麵"],d:"麻辣牛肉麵、滷味、韭菜豬肉水餃",t:"037-631-447",h:["11:00-13:30,16:30-19:30","11:00-13:30,16:30-19:30","11:00-13:30,16:30-19:30","11:00-13:30,16:30-19:30","11:00-13:30,16:30-19:30","11:00-13:30,16:30-19:30",X],pk:null,pt:null,o:["family","solo"],cf:"one",s:[],hot:["麻辣牛肉麵","滷味","水餃"],nt:["花椒香但不太辣，有甜湯可解辣","醬料區可加花椒油和酸菜","週日公休"]},
+{n:"厚醇牛肉麵（頭份中央店）",a:"竹南",y:24.6944284,x:120.8902169,r:4.1,c:299,k:["牛肉麵"],d:"牛肉麵（細麵／寬麵／刀削）",t:"037-630-207",h:[X,X,X,X,"11:30-20:00","11:30-20:00","11:30-20:00"],pk:null,pt:null,o:["family","solo"],cf:"one",s:[],hot:["牛肉麵"],nt:["只在週五至週日營業","湯頭偏清淡（多則評論），沒有兒童餐椅","可刷卡、LINE Pay"]},
+{n:"台南牛肉清湯",a:"竹南",y:24.6845368,x:120.8687705,r:4.2,c:905,k:["牛肉麵","熱炒合菜"],d:"牛肉湯、羅勒蛋、蔥爆牛肉、鳳梨蝦球",t:"037-461-199",h:["10:30-21:00",X,"10:30-21:00","10:30-21:00","10:30-21:00","10:30-21:00","10:30-21:00"],pk:null,pt:null,o:["family","group"],cf:"one",s:[],hot:["牛肉湯","羅勒蛋","蔥爆牛肉"],nt:["老店，牛肉量多、湯清甜","週二公休"]},
+{n:"村祿牛肉麵 竹南店",a:"竹南",y:24.6869469,x:120.8764929,r:4.1,c:224,k:["牛肉麵"],d:"原味牛肉麵、微辣牛肉麵",t:"037-470-387",h:["11:00-13:30,17:00-20:00",X,"11:00-13:30,17:00-20:00","11:00-13:30,17:00-20:00","11:00-13:30,17:00-20:00","11:00-13:30,17:00-20:00","11:00-13:30,17:00-20:00"],pk:null,pt:null,o:["family","solo"],cf:"one",s:[],hot:["牛肉麵"],nt:["肉質軟嫩入口即化","週二公休"]},
+{n:"中壢正川原汁牛肉麵",a:"竹南",y:24.6874824,x:120.87707,r:4.0,c:105,k:["牛肉麵"],d:"四川牛肉麵、水餃",t:"037-478-663",h:U("11:00-22:00"),pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["牛肉麵","水餃"],nt:["正宗四川辣味，不吃辣需先告知"]},
+{n:"阿洲師水餃牛肉麵",a:"竹南",y:24.6853749,x:120.8711384,r:4.1,c:375,k:["牛肉麵","小吃宵夜"],d:"牛肉麵、滷腸子、豬耳朵、滷海帶",t:"037-473-113",h:U("17:00-21:00"),pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["牛肉麵","滷味小菜"],nt:["湯頭偏甜；榨菜肉絲麵有評論說少了鹽味","自助填單點餐"]},
+{n:"趙南牛肉麵",a:"竹南",y:24.6953293,x:120.8797019,r:4.0,c:146,k:["牛肉麵"],d:"紅燒牛肉麵、牛肉炒飯、蛋花湯",t:"037-470-958",h:["11:00-14:00,16:30-20:00","11:00-14:00,16:30-20:00","11:00-14:00,16:30-20:00","11:00-14:00,16:30-20:00","11:00-14:00,16:30-20:00","11:00-14:00",X],pk:null,pt:null,o:["solo"],cf:"one",s:[],hot:["牛肉炒飯","牛肉麵"],nt:["酸菜味道偏重","週六只開中午，週日公休"]},
+{n:"佳香牛肉麵",a:"竹南",y:24.6616928,x:120.8774013,r:4.5,c:130,k:["牛肉麵"],d:"紅燒牛肉麵、韭菜水餃、燙地瓜葉",t:"037-637-532",h:["11:00-14:30,17:00-20:00","11:00-14:30,17:00-20:00","11:00-14:30,17:00-20:00","11:00-14:30,17:00-20:00","11:00-14:30,17:00-20:00","11:00-14:30,17:00-20:00",X],pk:null,pt:null,o:["family","solo"],cf:"one",s:[],hot:["紅燒牛肉麵","水餃","牛筋牛肚滷味"],nt:["中午客滿，建議避開尖峰","週日公休"]},
+{n:"川釜。麵（頭份）",a:"竹南",y:24.6902847,x:120.8931363,r:4.2,c:613,k:["牛肉麵"],d:"辣牛肉湯麵、麻醬牛肉麵",t:"037-674-735",h:[X,"11:30-13:20,17:30-19:50","11:30-13:20,17:30-19:50","11:30-13:20,17:30-19:50","11:30-13:20,17:30-19:50","11:00-13:30,17:30-19:50",X],pk:null,pt:null,o:["solo","family"],cf:"one",s:[],hot:["辣牛肉湯麵","麻醬牛肉麵"],nt:["週一與週日公休"]}
+];
+const PLACES=[
+ {k:"zn",n:"竹南・公園路108-2號",y:24.6908252,x:120.8904574},
+ {k:"mk",n:"貓空・貓空纜車站",y:24.9684,x:121.5870},
+ {k:"xm",n:"西門町",y:25.0421,x:121.5081},
+ {k:"sp",n:"石牌・承德路七段",y:25.1119,x:121.5102},
+ {k:"ss",n:"松山・南京東路五段",y:25.0525,x:121.5659},
+ {k:"zs",n:"中山・吉林路",y:25.0600,x:121.5302},
+ {k:"da",n:"大安・通化街",y:25.0305,x:121.5541}
+];
+const CATS=["牛肉麵","滷肉飯","乾麵","早午餐","咖啡茶館","義式","日式","小吃宵夜","熱炒合菜","景觀餐酒館","漢堡披薩"];
+const PK_LABEL={lot:"自有停車場",nearby:"附近停車位多",paid:"附近收費停車場",roadside:"僅路邊停車",none:"無停車位"};
+const DAYN=["週一","週二","週三","週四","週五","週六","週日"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let center=null,last=[],SHARE=false;
+const CAPS={gps:false,mic:false};
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",2600)}
+
+/* ---------- hours ---------- */
+const tm=s=>{const [a,b]=s.split(":").map(Number);return a*60+b};
+function segs(r,d){const s=r.h[d];if(!s||s===X)return[];return s.split(",").map(p=>{const [a,b]=p.split("-");let x=tm(a),y=tm(b);if(y<=x)y+=1440;return[x,y]})}
+function openAt(r,d,m){
+  for(const [a,b] of segs(r,d)) if(m>=a&&m<b) return{open:true,until:b%1440};
+  const pd=(d+6)%7;
+  for(const [a,b] of segs(r,pd)) if(b>1440&&m<b-1440) return{open:true,until:b-1440};
+  return{open:false}
+}
+function closesAfterMidnight(r,d){return segs(r,d).some(([a,b])=>b>1440)}
+const fmt=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function nextOpen(r,d,m){
+  const c=segs(r,d).filter(([a])=>a>m).sort((p,q)=>p[0]-q[0])[0];
+  return c?fmt(c[0]):null
+}
+function nowTP(){const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",weekday:"short",hour:"2-digit",minute:"2-digit",hour12:false}).formatToParts(new Date());const g=t=>p.find(x=>x.type===t).value;const wd=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(g("weekday"));return{d:wd,m:(+g("hour")%24)*60+ +g("minute")}}
+function hoursText(s){return !s||s===X?"公休":(s==="00:00-24:00"?"24 小時":s.split(",").map(p=>p.replace("-","–")).join(" / "))}
+
+/* ---------- geo ---------- */
+function km(a,b,c,d){const R=6371,t=Math.PI/180,dy=(c-a)*t,dx=(d-b)*t*Math.cos((a+c)/2*t);return R*Math.sqrt(dy*dy+dx*dx)}
+function tierOf(dk){const road=dk*1.3,walk=road*1000/80,drive=road*2.4;
+  if(walk<=10)return{t:0,l:"步行 10 分鐘內",m:"步行約 "+Math.max(1,Math.round(walk))+" 分"};
+  if(walk<=20)return{t:1,l:"步行 10–20 分鐘",m:"步行約 "+Math.round(walk)+" 分"};
+  if(drive<=5)return{t:2,l:"開車 5 分鐘內",m:"開車約 "+Math.max(1,Math.round(drive))+" 分"};
+  if(drive<=15)return{t:3,l:"開車 5–15 分鐘",m:"開車約 "+Math.round(drive)+" 分"};
+  return{t:4,l:"開車 15 分鐘以上",m:"開車約 "+Math.round(drive)+" 分"}}
+
+/* ---------- search ---------- */
+function readState(){
+  const cats=[...document.querySelectorAll("#cats .chip.on")].map(c=>c.dataset.c);
+  return{q:$("q").value.trim(),place:$("place").value,radius:+$("radius").value,day:$("day").value,time:$("time").value,park:$("park").value,pet:$("pet").value,pax:$("pax").value,occ:$("occ").value,cats}
+}
+function parseText(q){
+  const o={};let rest=q;
+  PLACES.forEach(p=>{const key=p.n.split("・")[0];if(q.includes(key)){o.place=p.k}});
+  [["竹南","zn"],["貓空","mk"],["西門","xm"],["石牌","sp"],["松山","ss"],["中山","zs"],["大安","da"]].forEach(([a,k])=>{if(q.includes(a)&&!o.place)o.place=k});
+  let m=q.match(/(?:週|周|禮拜|星期)([一二三四五六日天])/);if(m){const i="一二三四五六日天".indexOf(m[1]);o.day=String(i===7?6:i)}
+  if(/今天/.test(q))o.day="today";
+  if(/凌晨|半夜/.test(q))o.time="1560";else if(/宵夜/.test(q))o.time="1410";
+  else if(/中午|午餐/.test(q))o.time="720";else if(/晚餐|晚上/.test(q))o.time="1110";
+  else if(/早餐|早上|早午餐/.test(q))o.time="480";else if(/下午/.test(q))o.time="900";
+  const hh=q.match(/(\d{1,2})\s*[點:時]/);if(hh){let h=+hh[1];if(/下午|晚上/.test(q)&&h<12)h+=12;o.time=String(h*60)}
+  if(/現在/.test(q))o.time="now";
+  if(/停車/.test(q))o.park="any";
+  if(/不要寵物|不能帶寵物|不寵物/.test(q))o.pet="no";else if(/寵物/.test(q))o.pet="yes";
+  const dx=q.match(/(\d+)\s*大\s*(\d*)\s*小?/);if(dx){const n=+dx[1]+(+dx[2]||0);o.pax=n>=9?"11":n>=5?"8":n>=3?"4":String(n)}
+  else{const px=q.match(/(\d+)\s*人/);if(px){const n=+px[1];o.pax=n>=9?"11":n>=5?"8":n>=3?"4":String(n)}}
+  if(/單人|一個人/.test(q))o.occ="solo";else if(/家庭|親子/.test(q))o.occ="family";else if(/情侶|約會/.test(q))o.occ="couple";else if(/聚餐|慶生|朋友|多人/.test(q))o.occ="group";
+  o.cats=CATS.filter(c=>q.includes(c)||(c==="乾麵"&&/乾意麵|意麵/.test(q))||(c==="咖啡茶館"&&/咖啡|茶館/.test(q))||(c==="景觀餐酒館"&&/景觀|夜景|餐酒館/.test(q))||(c==="義式"&&/義大利麵/.test(q))||(c==="小吃宵夜"&&/小吃|宵夜/.test(q)));
+  return o
+}
+let autoKeys=[];
+function applyParsed(o){
+  autoKeys.forEach(k=>{if(k==="cats")document.querySelectorAll("#cats .chip").forEach(c=>c.classList.remove("on"));else $(k).value=""});
+  autoKeys=[];
+  const set=(k,v)=>{$(k).value=v;autoKeys.push(k)};
+  if(o.place)$("place").value=o.place;
+  if(o.day!==undefined)set("day",o.day);if(o.time)set("time",o.time);
+  if(o.park)set("park",o.park);if(o.pet)set("pet",o.pet);if(o.pax)set("pax",o.pax);if(o.occ)set("occ",o.occ);
+  if(o.cats&&o.cats.length){document.querySelectorAll("#cats .chip").forEach(c=>c.classList.toggle("on",o.cats.includes(c.dataset.c)));autoKeys.push("cats")}
+}
+function search(fromText){
+  if(fromText){const q=$("q").value.trim();if(q)applyParsed(parseText(q))}
+  const s=readState();
+  if(!center){const p=PLACES.find(p=>p.k===s.place)||PLACES[0];center={y:p.y,x:p.x,n:p.n}}
+  const now=nowTP();
+  let day=s.day===""?null:s.day==="today"?now.d:+s.day;
+  let minute=s.time===""?null:s.time==="now"?now.m:+s.time;
+  if(s.time==="now"&&day===null)day=now.d;
+  if(minute!==null&&day===null)day=now.d;
+  const res=[];
+  for(const r of RESTAURANTS){
+    const dk=km(center.y,center.x,r.y,r.x);if(dk>s.radius)continue;
+    const flags=[];let score=50;
+    if(minute!==null){const st=openAt(r,day,minute);if(!st.open)continue}
+    if(s.cats.length&&!s.cats.some(c=>r.k.includes(c)))continue;
+    if(s.park){const strict=r.pk==="lot"||r.pk==="nearby"||r.pk==="paid";
+      if(s.park==="strict"&&!strict)continue;
+      if(s.park==="any"){if(r.pk==="none")continue;if(strict)score+=14;else if(r.pk==="roadside")score+=6;else{score-=6;flags.push("停車未確認")}}
+      if(s.park==="strict")score+=14}
+    if(s.pet==="no"){if(r.pt==="yes")continue;if(r.pt==null){flags.push("寵物規定未確認");score-=4}}
+    if(s.pet==="yes"){if(r.pt!=="yes")continue;score+=10}
+    if(s.pax){const n=+s.pax;if(n>=9&&!r.o.includes("group"))continue;if(n>=5&&!(r.o.includes("group")||r.o.includes("family")))continue;if(n<=2)score+=r.o.includes("solo")||r.o.includes("couple")?4:0}
+    if(s.occ){if(!r.o.includes(s.occ))continue;score+=6}
+    const qraw=s.q.replace(/[，,。\s]/g,"");
+    if(qraw){const hay=r.n+r.d+r.k.join("");const toks=qraw.match(/[一-龥A-Za-z]{2,}/g)||[];const hit=toks.some(t=>t.length>=2&&hay.includes(t)&&!PLACES.some(p=>p.n.includes(t)));if(hit)score+=8}
+    score+=r.r*6+Math.min(Math.log10(r.c+1)*3,10);
+    if(r.cf==="multi")score+=8;if(r.cf==="conflict"){score-=3;flags.push("來源不一致")}
+    score-=dk*1.5;
+    const tier=tierOf(dk);
+    let status="";
+    if(minute!==null){const st=openAt(r,day,minute);status=st.open?"✓ 該時段營業（到 "+fmt(st.until)+"）":""}
+    else{const st=openAt(r,now.d,now.m);status=st.open?"目前營業中（到 "+fmt(st.until)+"）":(nextOpen(r,now.d,now.m)?"目前休息，"+nextOpen(r,now.d,now.m)+" 再營業":"今日未營業")}
+    res.push({r,dk,tier,score,flags,status})
+  }
+  res.sort((a,b)=>a.tier.t-b.tier.t||b.score-a.score);
+  last=res;
+  const hist=store.get("hist",[]);hist.unshift({t:Date.now(),s,n:res.length,place:center.n});store.set("hist",hist.slice(0,30));
+  render(res,s);
+}
+function badgeCf(r){
+  if(r.cf==="multi")return'<span class="tag ok">已交叉確認 · '+(r.s.length+1)+' 個來源</span>';
+  if(r.cf==="conflict")return'<span class="tag warn">來源不一致</span>';
+  return'<span class="tag">僅 Google 資料</span>'
+}
+function chipsOf(it){
+  const r=it.r;let h=badgeCf(r);
+  h+=r.pk?'<span class="tag '+(r.pk==="none"?"bad":r.pk==="lot"||r.pk==="nearby"||r.pk==="paid"?"ok":"warn")+'">'+PK_LABEL[r.pk]+"</span>":'<span class="tag">停車未確認</span>';
+  h+=r.pt==="yes"?'<span class="tag warn">寵物友善</span>':'<span class="tag">寵物未確認</span>';
+  return h
+}
+function card(it,i){
+  const r=it.r;
+  return'<div class="card" data-i="'+i+'"><div class="num">'+(i+1)+'</div><div class="body"><h3>'+r.n+'</h3><div class="meta">★ '+r.r+'（'+r.c+' 則）· '+it.tier.m+' · '+it.dk.toFixed(1)+' 公里 · '+r.a+'</div><div class="meta">'+it.status+'</div><div class="dish">'+r.d+'</div><div class="tags">'+chipsOf(it)+(it.flags.filter(f=>!/來源不一致/.test(f)&&!/停車|寵物/.test(f)).map(f=>'<span class="tag warn">'+f+'</span>').join(""))+'</div></div></div>'
+}
+function miniMap(list){
+  if(!list.length)return"";
+  const pts=list.slice(0,15);const t=Math.PI/180,k=Math.cos(center.y*t);
+  const xs=pts.map(p=>(p.r.x-center.x)*k).concat([0]),ys=pts.map(p=>p.r.y-center.y).concat([0]);
+  const mx=Math.max(...xs.map(Math.abs),.002),my=Math.max(...ys.map(Math.abs),.002);const sc=Math.min(130/mx,80/my);
+  let s='<svg id="map" viewBox="0 0 320 190"><rect width="320" height="190" fill="#eef3ea"/><circle cx="160" cy="95" r="6" fill="#2b6cb0" stroke="#fff" stroke-width="2"/><text x="160" y="116" font-size="9" text-anchor="middle" fill="#2b6cb0">中心點</text>';
+  pts.forEach((p,i)=>{const x=160+(p.r.x-center.x)*k*sc,y=95-(p.r.y-center.y)*sc;
+    s+='<g data-i="'+last.indexOf(p)+'" style="cursor:pointer"><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="10" fill="#b5472b" stroke="#fff" stroke-width="2"/><text x="'+x.toFixed(1)+'" y="'+(y+3.5).toFixed(1)+'" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">'+(last.indexOf(p)+1)+"</text></g>"});
+  return s+"</svg>"
+}
+function reasonOf(it){
+  const a=[];a.push(it.tier.m);a.push("評價 "+it.r.r);if(it.r.cf==="multi")a.push("已交叉確認");if(it.r.pk&&it.r.pk!=="roadside"&&it.r.pk!=="none")a.push(PK_LABEL[it.r.pk]);return a.join("、")
+}
+function askText(){
+  const s=readState();const p=PLACES.find(p=>p.k===s.place)||PLACES[0];
+  const dn=s.day===""?"":s.day==="today"?"今天":DAYN[+s.day];
+  const tn=s.time===""?"":s.time==="now"?"現在":fmt(+s.time);
+  const b=["地點："+(center&&center.n!=="我的位置"&&center.n!==p.n?center.n:p.n),"範圍："+s.radius+" 公里內"];
+  if(s.q)b.push("需求："+s.q);if(dn||tn)b.push("時間："+(dn+" "+tn).trim());
+  if(s.cats.length)b.push("菜色："+s.cats.join("、"));
+  if(s.park)b.push("停車："+(s.park==="any"?"需要":"需要（不含路邊）"));
+  if(s.pet)b.push("寵物："+(s.pet==="yes"?"要寵物友善":"不要寵物友善"));
+  if(s.pax)b.push("人數："+s.pax);if(s.occ)b.push("場合："+{solo:"單人",family:"家庭",couple:"情侶",group:"聚餐慶生"}[s.occ]);
+  return "請幫我查美食，用 Google 地圖加網路文章交叉比對，並加進美食搜尋 App。\n"+b.join("\n")
+}
+function askClaude(){
+  const t=askText();
+  $("sheetIn").innerHTML='<h2>請 Claude 查</h2><div class="meta">按下方按鈕會開啟 Claude，查詢內容已填好，直接送出即可。</div><textarea id="askBox" readonly style="width:100%;height:140px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit"></textarea><div class="acts"><a class="btn" id="goClaude" target="_blank" rel="noopener" href="#">🔎 開啟 Claude 查詢</a><button class="btn ghost" id="closeBtn">關閉</button></div>';
+  $("askBox").value=t;$("goClaude").href="https://claude.ai/new?q="+encodeURIComponent(t);
+  $("sheet").classList.add("show");$("closeBtn").onclick=()=>$("sheet").classList.remove("show")
+}
+function render(res,s){
+  const o=$("out");
+  if(!res.length){
+    o.innerHTML='<div class="empty">範圍內沒有符合所有條件的餐廳。<br>可以放寬範圍到 10 或 30 公里，或取消部分條件。<br><button class="btn" id="wide" style="margin-top:10px">擴大到 30 公里再找</button><br><button class="btn ghost" id="ask" style="margin-top:8px">🔎 請 Claude 查這個</button></div>';
+    $("ask").onclick=askClaude;
+    $("wide").onclick=()=>{$("radius").value="30";search(false)};return}
+  let h='<div class="panel"><div class="meta">以「'+center.n+'」為中心，找到 '+res.length+' 間（圖上圓點為前 15 間，點擊看詳情）</div>'+miniMap(res)+'<a class="btn ghost sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+res[0].r.y+","+res[0].r.x+'">在 Google 地圖開啟第 1 間</a></div>';
+  let cur=-1;
+  res.forEach((it,i)=>{if(it.tier.t!==cur){cur=it.tier.t;h+='<div class="tier">'+it.tier.l+'</div>'}h+=card(it,i)});
+  const a=res[0],b=res.find(x=>x!==a&&x.r.k.some(c=>a.r.k.includes(c)===false))||res[1];
+  h+='<div class="rec">最推薦組合：首選「'+a.r.n+"」（"+reasonOf(a)+"）"+(b?"；備案「"+b.r.n+"」（"+reasonOf(b)+"）":"")+"。</div>";
+  h+='<div class="panel" style="text-align:center"><div class="meta">想找資料庫裡沒有的店？</div><button class="btn ghost" id="ask" style="margin-top:6px">🔎 請 Claude 查這個</button></div>';
+  o.innerHTML=h;$("ask").onclick=askClaude;
+  o.querySelectorAll("[data-i]").forEach(e=>e.onclick=()=>openDetail(last[+e.dataset.i]));
+}
+function openDetail(it){
+  const r=it.r,fav=store.get("fav",[]).includes(r.n);
+  const hrs=r.h.map((s,i)=>"<tr><td>"+DAYN[i]+"</td><td>"+hoursText(s)+"</td></tr>").join("");
+  const li=a=>a&&a.length?"<ul>"+a.map(x=>"<li>"+x+"</li>").join("")+"</ul>":"<div class='meta'>未查到</div>";
+  const src=r.s.length?"<ul>"+r.s.map(x=>'<li><a href="'+x[1]+'" target="_blank" rel="noopener">'+x[0]+"</a></li>").join("")+"</ul>":"<div class='meta'>目前只有 Google 地圖資料，尚未找到文章可交叉比對</div>";
+  $("sheetIn").innerHTML='<h2>'+r.n+'</h2><div class="meta">★ '+r.r+'（'+r.c+' 則）· '+it.tier.l+'（'+it.tier.m+'）· '+r.a+'</div><div class="tags">'+chipsOf(it)+'</div><div class="meta" style="margin-top:6px">'+it.status+'</div>'
+  +'<div class="sec"><b>招牌菜</b>'+r.d+'</div><div class="sec"><b>最多人推薦的菜色</b>'+li(r.hot)+'</div><div class="sec"><b>網路上該注意的事項</b>'+li(r.nt)+'</div>'
+  +'<div class="sec"><b>停車與寵物</b>'+(r.pk?PK_LABEL[r.pk]:"停車未確認")+"；"+(r.pt==="yes"?"寵物友善":"寵物規定未確認")+'</div>'
+  +'<div class="sec"><b>營業時間（Google）</b><table class="hrs">'+hrs+'</table></div><div class="sec"><b>資料來源與交叉比對</b>'+src+'</div>'
+  +'<div class="sec"><b>照片與菜單</b><div class="acts" style="margin-top:4px"><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(r.n+" "+r.a)+'">📷 地圖照片與菜單</a><a class="btn ghost" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q='+encodeURIComponent(r.n+" "+r.a+" 菜單")+'">🖼 圖片搜尋</a></div></div>'
+  +'<div class="acts">'+(r.t?'<a class="btn" href="tel:'+r.t.replace(/-/g,"")+'">📞 '+r.t+'</a>':"")+'<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination='+r.y+","+r.x+'">🧭 導航</a>'+(SHARE?"":'<button class="btn ghost" id="favBtn">'+(fav?"★ 已收藏":"☆ 收藏")+'</button>')+'<button class="btn ghost" id="closeBtn">關閉</button></div>';
+  $("sheet").classList.add("show");
+  $("closeBtn").onclick=()=>$("sheet").classList.remove("show");
+  if($("favBtn"))$("favBtn").onclick=()=>{let f=store.get("fav",[]);f=f.includes(r.n)?f.filter(x=>x!==r.n):f.concat(r.n);store.set("fav",f);openDetail(it);showFav()};
+}
+$("sheet").onclick=e=>{if(e.target.id==="sheet")$("sheet").classList.remove("show")};
+
+/* ---------- fav / history ---------- */
+function showFav(){
+  const f=store.get("fav",[]);const o=$("favOut");
+  if(!f.length){o.innerHTML='<div class="empty">還沒有收藏。<br>在餐廳詳情按「☆ 收藏」。</div>';return}
+  const list=f.map(n=>RESTAURANTS.find(r=>r.n===n)).filter(Boolean);
+  o.innerHTML=list.map((r,i)=>'<div class="card" data-n="'+i+'"><div class="num">★</div><div class="body"><h3>'+r.n+'</h3><div class="meta">★ '+r.r+' · '+r.a+'</div><div class="dish">'+r.d+'</div></div></div>').join("");
+  o.querySelectorAll("[data-n]").forEach(e=>e.onclick=()=>{const r=list[+e.dataset.n];const dk=km(center?center.y:PLACES[0].y,center?center.x:PLACES[0].x,r.y,r.x);openDetail({r,dk,tier:tierOf(dk),score:0,flags:[],status:""})})
+}
+function showHist(){
+  const h=store.get("hist",[]);const o=$("histOut");
+  if(!h.length){o.innerHTML='<div class="empty">還沒有搜尋紀錄。</div>';return}
+  o.innerHTML=h.map((x,i)=>{const d=new Date(x.t);const bits=[x.place,x.s.q,x.s.cats.join("、")].filter(Boolean).join("｜");return'<div class="card" data-h="'+i+'"><div class="num">'+(i+1)+'</div><div class="body"><h3>'+bits+'</h3><div class="meta">'+d.toLocaleString("zh-TW",{timeZone:"Asia/Taipei"})+' · '+x.n+' 間</div></div></div>'}).join("");
+  o.querySelectorAll("[data-h]").forEach(e=>e.onclick=()=>{const x=h[+e.dataset.h].s;setState(x);go("Search");search(false)})
+}
+function setState(s){
+  $("q").value=s.q||"";$("place").value=s.place;$("radius").value=String(s.radius);$("day").value=s.day;$("time").value=s.time;$("park").value=s.park;$("pet").value=s.pet;$("pax").value=s.pax;$("occ").value=s.occ;
+  document.querySelectorAll("#cats .chip").forEach(c=>c.classList.toggle("on",(s.cats||[]).includes(c.dataset.c)));center=null
+}
+function go(p){
+  ["Search","Fav","Hist"].forEach(k=>{$("pg"+k).classList.toggle("hide",k!==p)});
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.p===p));
+  if(p==="Fav")showFav();if(p==="Hist")showHist();window.scrollTo(0,0)
+}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+/* ---------- share ---------- */
+const OCM={solo:1,family:2,couple:3,group:4},OCR=["","solo","family","couple","group"];
+function shareToken(){
+  const s=readState();const t=["s","pl"+s.place,"r"+s.radius];
+  if(s.day!=="")t.push("d"+s.day);if(s.time!=="")t.push("t"+s.time);
+  if(s.park)t.push("pk"+(s.park==="any"?1:2));if(s.pet)t.push("pt"+(s.pet==="yes"?1:2));
+  if(s.pax)t.push("px"+s.pax);if(s.occ)t.push("oc"+OCM[s.occ]);
+  if(s.cats.length)t.push("c"+s.cats.map(c=>CATS.indexOf(c)).join("x"));
+  return t.join("-")
+}
+$("share").onclick=async()=>{
+  const u=location.href.split("#")[0]+"#"+shareToken();let ok=false;
+  try{await navigator.clipboard.writeText(u);ok=true}catch(e){}
+  $("sheetIn").innerHTML='<h2>分享連結</h2><div class="meta">'+(ok?"已複製到剪貼簿。":"請長按下方連結全選複製。")+'帶入目前的地點與條件，客戶開啟後直接看到結果。</div><input type="text" id="shareBox" readonly value="'+u+'" style="margin-top:10px"><div class="acts"><button class="btn ghost" id="closeBtn">關閉</button></div>';
+  $("sheet").classList.add("show");$("closeBtn").onclick=()=>$("sheet").classList.remove("show");
+  $("shareBox").onfocus=e=>e.target.select()
+};
+function loadHash(){
+  const h=location.hash;if(!h.startsWith("#s-"))return false;
+  const s={q:"",place:"zn",radius:"5",day:"",time:"",park:"",pet:"",pax:"",occ:"",cats:[]};
+  h.slice(1).split("-").slice(1).forEach(x=>{
+    if(x.startsWith("pl"))s.place=x.slice(2);else if(x.startsWith("pk"))s.park=x.slice(2)==="1"?"any":"strict";
+    else if(x.startsWith("pt"))s.pet=x.slice(2)==="1"?"yes":"no";else if(x.startsWith("px"))s.pax=x.slice(2);
+    else if(x.startsWith("oc"))s.occ=OCR[+x.slice(2)]||"";else if(x[0]==="r")s.radius=x.slice(1);
+    else if(x[0]==="d")s.day=x.slice(1);else if(x[0]==="t")s.time=x.slice(1);
+    else if(x[0]==="c")s.cats=x.slice(1).split("x").map(i=>CATS[+i]).filter(Boolean)});
+  setState(s);SHARE=true;$("nav").classList.add("hide");$("reset").classList.add("hide");$("share").classList.add("hide");
+  return true
+}
+
+/* ---------- init ---------- */
+$("place").innerHTML=PLACES.map(p=>'<option value="'+p.k+'">'+p.n+"</option>").join("");
+$("cats").innerHTML=CATS.map(c=>'<button class="chip" data-c="'+c+'">'+c+"</button>").join("");
+$("cats").onclick=e=>{if(e.target.classList.contains("chip"))e.target.classList.toggle("on")};
+$("place").onchange=()=>{center=null};
+$("go").onclick=()=>{center=null;search(true)};
+$("q").onkeydown=e=>{if(e.key==="Enter"){center=null;search(true)}};
+$("reset").onclick=()=>{$("q").value="";["day","time","park","pet","pax","occ"].forEach(k=>$(k).value="");$("radius").value="5";document.querySelectorAll("#cats .chip").forEach(c=>c.classList.remove("on"));center=null;$("out").innerHTML=""};
+$("gps").onclick=()=>{
+  if(!navigator.geolocation){toast("這個瀏覽器不支援定位");return}
+  navigator.geolocation.getCurrentPosition(p=>{center={y:p.coords.latitude,x:p.coords.longitude,n:"我的位置"};search(false)},()=>toast("無法取得位置，請允許定位權限，或改用上方的地點選單"),{enableHighAccuracy:true,timeout:10000})
+};
+(function(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  $("mic").onclick=()=>{
+    if(!SR){toast("請用手機鍵盤上的麥克風按鈕語音輸入");return}
+    const rec=new SR();rec.lang="zh-TW";rec.interimResults=false;
+    rec.onresult=e=>{$("q").value=e.results[0][0].transcript;center=null;search(true)};
+    rec.onerror=()=>toast("語音辨識失敗，請確認麥克風權限與語言設定為中文");
+    rec.start()
+  }
+})();
+if(!CAPS.gps)$("gps").classList.add("hide");
+if(!CAPS.mic)$("mic").classList.add("hide");
+if(loadHash())search(false);
+</script>
+</body>
+</html>
