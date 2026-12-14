@@ -162,7 +162,7 @@ const DAYN=["週一","週二","週三","週四","週五","週六","週日"];
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let center=null,last=[],SHARE=false;
-const CAPS={gps:false,mic:false};
+const CAPS={gps:true,mic:true};
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",2600)}
 
 /* ---------- hours ---------- */
